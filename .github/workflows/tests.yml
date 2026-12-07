@@ -19,10 +19,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - name: Install verified Godot 4.4.1
+      - name: Install verified Godot 4.7.2
         run: |
           set -euo pipefail
-          version=4.4.1-stable
+          version=4.7.2-stable
           file=Godot_v${version}_linux.x86_64.zip
           base=https://github.com/godotengine/godot-builds/releases/download/${version}
           cd "$RUNNER_TEMP"
@@ -31,7 +31,7 @@ jobs:
           grep -F " $file" SHA512-SUMS.txt | sha512sum -c -
           unzip -q "$file"
           sudo install "Godot_v${version}_linux.x86_64" /usr/local/bin/godot
-          godot --version | grep -q '^4\.4\.1\.stable'
+          godot --version | grep -q '^4\.7\.2\.stable'
       - name: Import project and parse GDScript
         run: |
           set -o pipefail

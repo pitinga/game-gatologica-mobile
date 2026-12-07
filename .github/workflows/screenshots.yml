@@ -37,7 +37,7 @@ jobs:
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb xauth libgl1-mesa-dri
-          version=4.4.1-stable
+          version=4.7.2-stable
           file=Godot_v${version}_linux.x86_64.zip
           base=https://github.com/godotengine/godot-builds/releases/download/${version}
           cd "$RUNNER_TEMP"
@@ -46,7 +46,7 @@ jobs:
           grep -F " $file" SHA512-SUMS.txt | sha512sum -c -
           unzip -q "$file"
           sudo install "Godot_v${version}_linux.x86_64" /usr/local/bin/godot
-          godot --version | grep -q '^4\.4\.1\.stable'
+          godot --version | grep -q '^4\.7\.2\.stable'
       - name: Capture actual rendered states
         env:
           REVIEW_SHOT_OUT: ${{ runner.temp }}/game-screenshots
@@ -67,7 +67,7 @@ jobs:
               w,h=struct.unpack(">II",h[16:24])
               assert w>=360 and h>=640
           PY
-          printf '# Capture provenance\n\n- Source commit: %s\n- Environment: Godot 4.4.1, Xvfb, 720x1280, test state only; not physical Android.\n- States: easy, medium, hard, help.\n' "$GITHUB_SHA" > "$REVIEW_SHOT_OUT/SOURCES.md"
+          printf '# Capture provenance\n\n- Source commit: %s\n- Environment: Godot 4.7.2, Xvfb, 720x1280, test state only; not physical Android.\n- States: easy, medium, hard, help.\n' "$GITHUB_SHA" > "$REVIEW_SHOT_OUT/SOURCES.md"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: game-screenshots

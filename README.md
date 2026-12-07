@@ -1,6 +1,6 @@
 # GatoLógica — Puzzle de Cores 🐱
 
-Jogo de lógica **original**, inspirado na mecânica de um gato por linha, coluna e região colorida, sem contato lateral ou diagonal entre gatos. Interface mobile em **Godot 4.4+ / GDScript**, com desenhos vetoriais próprios e sem necessidade de internet.
+Jogo de lógica **original**, inspirado na mecânica de um gato por linha, coluna e região colorida, sem contato lateral ou diagonal entre gatos. Interface mobile em **Godot 4.7.2 / GDScript**, com desenhos vetoriais próprios e sem necessidade de internet.
 
 ## Como jogar
 
