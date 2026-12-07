@@ -7,6 +7,15 @@ on:
       - 'tools/capture_review.gd'
       - 'scripts/**'
       - 'scenes/**'
+      - 'assets/**'
+      - 'project.godot'
+  pull_request:
+    paths:
+      - '.github/workflows/screenshots.yml'
+      - 'tools/capture_review.gd'
+      - 'scripts/**'
+      - 'scenes/**'
+      - 'assets/**'
       - 'project.godot'
   workflow_dispatch:
 permissions:
@@ -16,7 +25,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   capture:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -67,6 +76,7 @@ jobs:
           retention-days: 7
   save:
     needs: capture
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
