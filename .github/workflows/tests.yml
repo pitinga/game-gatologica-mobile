@@ -5,16 +5,36 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   validate:
     runs-on: ubuntu-latest
     timeout-minutes: 8
-    container:
-      image: barichello/godot-ci:4.4.1
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install verified Godot 4.4.1
+        run: |
+          set -euo pipefail
+          version=4.4.1-stable
+          file=Godot_v${version}_linux.x86_64.zip
+          base=https://github.com/godotengine/godot-builds/releases/download/${version}
+          cd "$RUNNER_TEMP"
+          curl -fsSL "$base/$file" -o "$file"
+          curl -fsSL "$base/SHA512-SUMS.txt" -o SHA512-SUMS.txt
+          grep -F " $file" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$file"
+          sudo install "Godot_v${version}_linux.x86_64" /usr/local/bin/godot
+          godot --version | grep -q '^4\.4\.1\.stable'
       - name: Import project and parse GDScript
         run: |
+          set -o pipefail
           godot --headless --path . --editor --import --quit 2>&1 | tee /tmp/godot-import.log
           if grep -E 'SCRIPT ERROR: Parse Error|Failed to load script|ERROR: Parse Error' /tmp/godot-import.log; then
             echo "GDScript import reported a parse error" >&2

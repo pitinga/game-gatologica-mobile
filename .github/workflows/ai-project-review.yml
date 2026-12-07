@@ -1,0 +1,26 @@
+name: AI Project Review
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: manual-ai-project-review
+  cancel-in-progress: false
+jobs:
+  review:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Dispatch private Copilot review
+        env:
+          GH_TOKEN: ${{ secrets.PRIVATE_REVIEW_DISPATCH_TOKEN }}
+          SOURCE_SHA: ${{ github.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$GH_TOKEN" ]]; then
+            echo "::error::Private review dispatch credential is not configured. Run the private game-mobile-builds AI Project Review workflow directly."
+            exit 1
+          fi
+          gh workflow run ai-project-review.yml --repo pitinga/game-mobile-builds --ref main -f project="${GITHUB_REPOSITORY#*/}" -f source_sha="$SOURCE_SHA"
+          echo "Private review requested. Check its completion in the private repository; dispatch success is not review success."
