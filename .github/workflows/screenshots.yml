@@ -1,0 +1,109 @@
+name: Capture game screenshots
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/screenshots.yml'
+      - 'tools/capture_review.gd'
+      - 'scripts/**'
+      - 'scenes/**'
+      - 'assets/**'
+      - 'project.godot'
+  pull_request:
+    paths:
+      - '.github/workflows/screenshots.yml'
+      - 'tools/capture_review.gd'
+      - 'scripts/**'
+      - 'scenes/**'
+      - 'assets/**'
+      - 'project.godot'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: game-screenshots
+  cancel-in-progress: false
+jobs:
+  capture:
+    if: github.ref == 'refs/heads/main' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install verified Godot
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb xauth libgl1-mesa-dri
+          version=4.7.2-stable
+          file=Godot_v${version}_linux.x86_64.zip
+          base=https://github.com/godotengine/godot-builds/releases/download/${version}
+          cd "$RUNNER_TEMP"
+          curl -fsSL "$base/$file" -o "$file"
+          curl -fsSL "$base/SHA512-SUMS.txt" -o SHA512-SUMS.txt
+          grep -F " $file" SHA512-SUMS.txt | sha512sum -c -
+          unzip -q "$file"
+          sudo install "Godot_v${version}_linux.x86_64" /usr/local/bin/godot
+          godot --version | grep -q '^4\.7\.2\.stable'
+      - name: Capture actual rendered states
+        env:
+          REVIEW_SHOT_OUT: ${{ runner.temp }}/game-screenshots
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          set -euo pipefail
+          timeout 120 godot --headless --path . --editor --import --quit
+          timeout 120 xvfb-run -a -s '-screen 0 1024x1600x24' godot --path . --rendering-method gl_compatibility --windowed --resolution 720x1280 --script res://tools/capture_review.gd
+          for state in easy medium hard help; do test -s "$REVIEW_SHOT_OUT/$state.png"; done
+          python3 - <<'PY'
+          import os, struct
+          from pathlib import Path
+          p=Path(os.environ["REVIEW_SHOT_OUT"])
+          for name in ("easy","medium","hard","help"):
+              with (p/(name+".png")).open("rb") as f:
+                  h=f.read(24)
+              assert h[:8]==bytes.fromhex("89504e470d0a1a0a")
+              w,h=struct.unpack(">II",h[16:24])
+              assert w>=360 and h>=640
+          PY
+          printf '# Capture provenance\n\n- Source commit: %s\n- Environment: Godot 4.7.2, Xvfb, 720x1280, test state only; not physical Android.\n- States: easy, medium, hard, help.\n' "$GITHUB_SHA" > "$REVIEW_SHOT_OUT/SOURCES.md"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: game-screenshots
+          path: ${{ runner.temp }}/game-screenshots
+          if-no-files-found: error
+          retention-days: 7
+  save:
+    needs: capture
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: game-screenshots
+          path: ${{ runner.temp }}/captured
+      - name: Save only verified screenshots
+        run: |
+          set -euo pipefail
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          test ! -L docs && test ! -L docs/screenshots
+          mkdir -p docs/screenshots
+          for file in easy.png medium.png hard.png help.png SOURCES.md; do
+            test -f "$RUNNER_TEMP/captured/$file" && test ! -L "$RUNNER_TEMP/captured/$file"
+            test ! -L "docs/screenshots/$file"
+            cp -- "$RUNNER_TEMP/captured/$file" "docs/screenshots/$file"
+            git add -- "docs/screenshots/$file"
+          done
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git config core.hooksPath /dev/null
+          git commit --no-verify -m 'docs: save real game screenshots [skip ci]'
+          git push origin HEAD:refs/heads/main
