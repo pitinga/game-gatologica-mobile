@@ -62,7 +62,7 @@ jobs:
                       if comparison.get("behind_by")==0:
                           reason="merged PR #"+str(pr["number"])+" with matching head SHA and merge in main"
                           break
-                  if reason is None:
+              if reason is None:
                   print("KEEP unresolved:",name)
                   continue
               current=api("branches/"+urllib.parse.quote(name,safe="/"))
